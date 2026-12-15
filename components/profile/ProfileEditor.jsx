@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  Crop,
   Eye,
   Globe,
   Link2,
@@ -14,6 +15,7 @@ import {
   Pencil,
   Phone,
   Sparkles,
+  Trash2,
   User,
   X,
 } from "lucide-react";
@@ -145,7 +147,7 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
             name={pi.fullName}
             userId={initialProfile.userId}
             onChange={(url) => updateSection("personalInfo", { ...pi, photo: url })}
-            renderTrigger={({ openFile, hasPhoto }) => (
+            renderTrigger={({ openFile, adjustPhoto, removePhoto, hasPhoto }) => (
               <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:text-left">
                   <button
@@ -198,14 +200,36 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={openFile}
-                  className="btn-secondary inline-flex shrink-0 items-center gap-2 self-center px-4 py-2 text-xs sm:self-start sm:text-sm"
-                >
-                  <Camera size={15} />
-                  {hasPhoto ? "Change Photo" : "Add Photo"}
-                </button>
+                <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 self-center sm:flex-col sm:items-stretch sm:self-start">
+                  <button
+                    type="button"
+                    onClick={openFile}
+                    className="btn-secondary inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm"
+                  >
+                    <Camera size={15} />
+                    {hasPhoto ? "Change Photo" : "Add Photo"}
+                  </button>
+                  {hasPhoto && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={adjustPhoto}
+                        className="btn-secondary inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm"
+                      >
+                        <Crop size={15} />
+                        Adjust
+                      </button>
+                      <button
+                        type="button"
+                        onClick={removePhoto}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 sm:text-sm"
+                      >
+                        <Trash2 size={15} />
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           />

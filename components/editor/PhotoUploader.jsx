@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
-import { Camera, Pencil, X } from "lucide-react";
+import { Camera, Minus, Move, Pencil, Plus, X } from "lucide-react";
 import { getCroppedImageBlob } from "@/lib/cropImage";
 import RippleButton from "@/components/ui/RippleButton";
 
@@ -20,6 +20,8 @@ function folderFor(userId, name) {
     .replace(/^-+|-+$/g, "");
   return `resume-builder/${userId}-${slug || "user"}`;
 }
+
+const MAX_FILE_MB = 10;
 
 export default function PhotoUploader({ value, name, userId, onChange, renderTrigger }) {
   const fileInputRef = useRef(null);
@@ -38,6 +40,14 @@ export default function PhotoUploader({ value, name, userId, onChange, renderTri
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert("Please choose an image file (JPG, PNG or WebP).");
+      return;
+    }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      alert(`That image is too large — please choose one under ${MAX_FILE_MB} MB.`);
+      return;
+    }
     setError("");
     const reader = new FileReader();
     reader.onload = () => setRawImage(reader.result);
@@ -84,11 +94,15 @@ export default function PhotoUploader({ value, name, userId, onChange, renderTri
   };
 
   const openFile = () => fileInputRef.current?.click();
+  // Re-crop the photo already uploaded (Cloudinary serves it with CORS, so
+  // the canvas in getCroppedImageBlob can read it back).
+  const adjustPhoto = () => value && setRawImage(value);
+  const removePhoto = () => onChange("");
 
   return (
     <div>
       {renderTrigger ? (
-        renderTrigger({ openFile, hasPhoto: Boolean(value), value })
+        renderTrigger({ openFile, adjustPhoto, removePhoto, hasPhoto: Boolean(value), value })
       ) : (
         <>
           <label className="mb-1 block text-xs font-medium text-text-secondary">Photo</label>
@@ -113,7 +127,16 @@ export default function PhotoUploader({ value, name, userId, onChange, renderTri
                 </span>
               )}
             </button>
-            {!value && (
+            {value ? (
+              <div className="flex flex-col items-start gap-1">
+                <button type="button" onClick={adjustPhoto} className="text-xs font-medium text-primary hover:underline">
+                  Adjust crop
+                </button>
+                <button type="button" onClick={removePhoto} className="text-xs font-medium text-red-600 hover:underline">
+                  Remove
+                </button>
+              </div>
+            ) : (
               <RippleButton type="button" onClick={openFile} className="btn-secondary px-3.5 py-2 text-xs">
                 Upload photo
               </RippleButton>
@@ -161,20 +184,45 @@ export default function PhotoUploader({ value, name, userId, onChange, renderTri
               </div>
 
               <div className="px-5 py-4">
-                <label className="mb-1.5 block text-xs font-medium text-text-secondary">Zoom</label>
-                <input
-                  type="range"
-                  min={1}
-                  max={3}
-                  step={0.01}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  className="w-full"
-                />
+                <p className="mb-3 flex items-center justify-center gap-1.5 text-xs text-text-secondary">
+                  <Move size={13} /> Drag to reposition, scroll or use the slider to zoom
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(1, z - 0.2))}
+                    aria-label="Zoom out"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-text-secondary hover:bg-bg"
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <input
+                    type="range"
+                    min={1}
+                    max={3}
+                    step={0.01}
+                    value={zoom}
+                    onChange={(e) => setZoom(Number(e.target.value))}
+                    aria-label="Zoom"
+                    className="w-full accent-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(3, z + 0.2))}
+                    aria-label="Zoom in"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-text-secondary hover:bg-bg"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
                 {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
               </div>
 
-              <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-3.5">
+              <div className="flex items-center justify-between gap-3 border-t border-border px-5 py-3.5">
+                <button type="button" onClick={openFile} className="text-sm font-medium text-primary hover:underline">
+                  Choose another
+                </button>
+                <div className="flex items-center gap-3">
                 <button type="button" onClick={closeModal} className="btn-secondary px-4 py-2 text-sm">
                   Cancel
                 </button>
@@ -186,6 +234,7 @@ export default function PhotoUploader({ value, name, userId, onChange, renderTri
                 >
                   {uploading ? "Uploading…" : "Save"}
                 </button>
+                </div>
               </div>
             </div>
           </div>,
