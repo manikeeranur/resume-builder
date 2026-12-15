@@ -12,6 +12,10 @@ const REACT_DOM_SERVER_FILES = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
+    // Don't reuse a cached copy of dynamic pages (editor, profile, dashboard)
+    // on client navigation: the 30s default showed pre-edit data after going
+    // back to a page you'd just changed.
+    staleTimes: { dynamic: 0 },
     // framer-motion isn't in Next 14.2's default list; its barrel pulled ~880
     // modules into every page using <Reorder>/<motion>.
     optimizePackageImports: ["framer-motion"],

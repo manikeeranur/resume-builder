@@ -19,6 +19,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import TopBar from "@/components/layout/TopBar";
 import ScaledPreview from "@/components/editor/ScaledPreview";
 import SectionForm from "@/components/editor/SectionForm";
@@ -41,6 +42,9 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
   const [openSection, setOpenSection] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const saveTimer = useRef(null);
+  // Sections still waiting on the debounce; sent on unmount (see below).
+  const pendingSave = useRef(null);
+  const router = useRouter();
   const isFirstRender = useRef(true);
 
   const updateSection = useCallback((key, value) => {
@@ -49,6 +53,7 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
 
   const saveNow = useCallback(async (sectionsToSave) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingSave.current = null;
     setStatus("saving");
     try {
       const res = await fetch("/api/profile", {
@@ -57,9 +62,25 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
         body: JSON.stringify({ sections: sectionsToSave }),
       });
       setStatus(res.ok ? "saved" : "unsaved");
+      if (res.ok) router.refresh(); // drop cached copies of pages showing the old data
     } catch {
       setStatus("unsaved");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!pendingSave.current) return;
+      const body = JSON.stringify({ sections: pendingSave.current });
+      pendingSave.current = null;
+      fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body, keepalive: true });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
   }, []);
 
   useEffect(() => {
@@ -68,6 +89,7 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
       return;
     }
     setStatus("unsaved");
+    pendingSave.current = sections;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => saveNow(sections), 1200);
     return () => clearTimeout(saveTimer.current);

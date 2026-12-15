@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, Pencil } from "lucide-react";
 import TopBar from "@/components/layout/TopBar";
 import SectionForm from "./SectionForm";
@@ -36,6 +37,10 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pdfVersion, setPdfVersion] = useState(0);
   const saveTimer = useRef(null);
+  // Body of a save still waiting on the debounce; sent on unmount so leaving
+  // the page within 1.2s of an edit doesn't drop it.
+  const pendingSave = useRef(null);
+  const router = useRouter();
   const isFirstRender = useRef(true);
   const isLocal = isLocalDraftId(resume?._id);
 
@@ -61,8 +66,12 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
     }
     setStatus("unsaved");
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (!isLocalDraftId(resume._id)) {
+      pendingSave.current = { url: `/api/resumes/${resume._id}`, body: JSON.stringify({ sections: resume.sections, title: resume.title }) };
+    }
     saveTimer.current = setTimeout(async () => {
       setStatus("saving");
+      pendingSave.current = null;
       if (isLocalDraftId(resume._id)) {
         saveLocalDraft(resume);
         setStatus("saved");
@@ -76,7 +85,10 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
           body: JSON.stringify({ sections: resume.sections, title: resume.title }),
         });
         setStatus(res.ok ? "saved" : "unsaved");
-        if (res.ok) setPdfVersion((v) => v + 1);
+        if (res.ok) {
+          setPdfVersion((v) => v + 1);
+          router.refresh(); // drop cached copies of pages showing the old data
+        }
       } catch {
         setStatus("unsaved");
       }
@@ -84,6 +96,20 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
     return () => clearTimeout(saveTimer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume?.sections, resume?.title]);
+
+  useEffect(() => {
+    const flush = () => {
+      const p = pendingSave.current;
+      if (!p) return;
+      pendingSave.current = null;
+      fetch(p.url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: p.body, keepalive: true });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const handlePreviewClick = (e) => {
     if (!isLocal) return; // real resume — let the Link navigate normally
