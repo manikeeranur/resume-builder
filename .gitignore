@@ -10,3 +10,6 @@ npm-debug.log*
 /.tailwind-scan
 .vercel
 .env*
+
+# tesseract.js language data cached by scripts/checkParseResume.mjs
+*.traineddata

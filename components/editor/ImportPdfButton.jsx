@@ -13,6 +13,10 @@ export default function ImportPdfButton({ sections, onImport, className = "" }) 
   const inputRef = useRef(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState(null);
+  // OCR can take 10s+ and the form stays editable: merge into the sections as
+  // they are when parsing ends, not as they were when the file was picked.
+  const latestSections = useRef(sections);
+  latestSections.current = sections;
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -69,7 +73,7 @@ export default function ImportPdfButton({ sections, onImport, className = "" }) 
         setMessage({ error: true, text: "Couldn't read any text from this PDF." });
         return;
       }
-      const { sections: next, filled } = mergeImportedProfile(sections, parser.parseResumeLines(lines));
+      const { sections: next, filled } = mergeImportedProfile(latestSections.current, parser.parseResumeLines(lines));
       if (!filled.length) {
         setMessage({ text: "Your details are already filled in — nothing was overwritten." });
         return;

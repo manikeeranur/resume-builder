@@ -79,6 +79,64 @@ assert.match(single.experience[0].position + single.experience[0].company, /Acme
 assert.equal(single.education.length, 1);
 assert.ok(single.skills.some((g) => /Node\.js/.test(g.items)));
 
+// 2b. Review findings (synthetic lines).
+const mk = () => {
+  let r = 0;
+  return (text, y, { x = 0.08, size = 10, sameRow = false } = {}) => ({ text, x, y: (842 - y) / 842, page: 1, size: size / 842, row: sameRow ? r - 1 : r++ });
+};
+// Unknown Title-Case / body-size headings must not leak.
+{
+  const L2 = mk();
+  const t = parseResumeLines([
+    L2("Jane Doe", 800, { size: 22 }),
+    L2("Languages", 740, { size: 14 }),
+    L2("English, Tamil", 720),
+    L2("Personal Details", 690, { size: 14 }),
+    L2("Father's Name : Raman", 670),
+    L2("Achievements", 640, { size: 14 }),
+    L2("Best performer 2022", 620),
+    L2("DECLARATION", 590),
+    L2("I hereby declare that the above is true.", 570),
+  ]);
+  assert.deepEqual(t.languages.map((l) => l.name), ["English", "Tamil"]);
+  assert.ok(!JSON.stringify(t).includes("hereby") && !JSON.stringify(t).includes("Raman"), "unknown sections leak");
+}
+// Centred ALL-CAPS name must not trigger two-column mode; right-aligned dates kept.
+{
+  const L2 = mk();
+  const t = parseResumeLines([
+    L2("JOHN SMITH", 800, { x: 0.4, size: 22 }),
+    L2("Experience", 740, { size: 14 }),
+    L2("Developer, Acme Corp", 720),
+    L2("Jan 2020 - Present", 720, { x: 0.8, sameRow: true }),
+    L2("Built payments.", 705),
+    L2("Analyst, Beta Ltd", 680),
+    L2("Mar 2018 - Dec 2019", 680, { x: 0.8, sameRow: true }),
+  ]);
+  assert.equal(t.experience.length, 2, "two jobs");
+  assert.equal(t.experience[0].startDate, "2020-01");
+}
+// First bullet is description, not company; month token only real months; YYYY-MM dates.
+{
+  const L2 = mk();
+  const t = parseResumeLines([
+    L2("Jane Doe", 800, { size: 22 }),
+    L2("john@hotmail.com", 780),
+    L2("Experience", 740, { size: 14 }),
+    L2("Senior Developer, Acme Corp", 720),
+    L2("Jan 2020 - Present", 705),
+    L2("• Built payments.", 690),
+    L2("Developer, Beta 2017 - 2019", 660),
+  ]);
+  assert.equal(t.experience[0].company, "Acme Corp");
+  assert.equal(t.experience[0].description, "Built payments.");
+  assert.equal(t.experience[0].startDate, "2020-01");
+  assert.equal(t.experience[0].current, true);
+  assert.match(t.experience[1].company, /Beta/);
+  assert.equal(t.experience[1].startDate, "2017");
+  assert.equal(t.personalInfo.portfolio, "", "email domain is not a portfolio");
+}
+
 // 3. Merge never overwrites.
 const current = {
   personalInfo: { fullName: "Mani", email: "" },

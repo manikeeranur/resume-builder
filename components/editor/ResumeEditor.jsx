@@ -38,8 +38,9 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pdfVersion, setPdfVersion] = useState(0);
   const saveTimer = useRef(null);
-  // Body of a save still waiting on the debounce; sent on unmount so leaving
-  // the page within 1.2s of an edit doesn't drop it.
+  // The resume as of an edit still waiting on the debounce. Leaving via this
+  // page's Back/Preview awaits it; any other exit (sidebar link, tab close)
+  // sends it as a keepalive request, so an edit is never dropped.
   const pendingSave = useRef(null);
   const router = useRouter();
   const isFirstRender = useRef(true);
@@ -67,9 +68,7 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
     }
     setStatus("unsaved");
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    if (!isLocalDraftId(resume._id)) {
-      pendingSave.current = { url: `/api/resumes/${resume._id}`, body: JSON.stringify({ sections: resume.sections, title: resume.title }) };
-    }
+    pendingSave.current = resume;
     saveTimer.current = setTimeout(async () => {
       setStatus("saving");
       pendingSave.current = null;
@@ -98,22 +97,47 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume?.sections, resume?.title]);
 
-  useEffect(() => {
-    const flush = () => {
-      const p = pendingSave.current;
-      if (!p) return;
-      pendingSave.current = null;
-      fetch(p.url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: p.body, keepalive: true });
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
+  const flushSave = useCallback((keepalive) => {
+    const p = pendingSave.current;
+    if (!p) return Promise.resolve();
+    pendingSave.current = null;
+    clearTimeout(saveTimer.current);
+    if (isLocalDraftId(p._id)) {
+      saveLocalDraft(p);
+      return Promise.resolve();
+    }
+    const body = JSON.stringify({ sections: p.sections, title: p.title });
+    return fetch(`/api/resumes/${p._id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: keepalive && body.length < 60000, // browsers cap keepalive bodies at 64KB
+    }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const onHide = () => flushSave(true);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      flushSave(true);
+    };
+  }, [flushSave]);
+
+  // In-app exits wait for the save, so the next page reads the new data.
+  const leaveTo = async (href) => {
+    await flushSave(false);
+    router.push(href);
+  };
+
   const handlePreviewClick = (e) => {
-    if (!isLocal) return; // real resume — let the Link navigate normally
+    if (!isLocal) {
+      if (pendingSave.current) {
+        e.preventDefault();
+        leaveTo(`/resumes/${resume._id}/preview`);
+      }
+      return;
+    }
     e.preventDefault();
     setPendingPromotion(resume._id, "preview");
     setLoginModalOpen(true);
@@ -152,7 +176,7 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
     // Only the left column (sections + form) scrolls; the preview stays put.
     <div className="lg:flex lg:h-[calc(100vh-67px)] lg:flex-col">
       <TopBar
-        backHref={isLocal ? "/templates" : "/dashboard"}
+        onBack={() => leaveTo(isLocal ? "/templates" : "/dashboard")}
         title={
           editingTitle ? (
             <input

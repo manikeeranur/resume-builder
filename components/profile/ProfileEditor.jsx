@@ -70,19 +70,27 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const flush = () => {
-      if (!pendingSave.current) return;
-      const body = JSON.stringify({ sections: pendingSave.current });
-      pendingSave.current = null;
-      fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body, keepalive: true });
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
+  const flushSave = useCallback((keepalive) => {
+    if (!pendingSave.current) return Promise.resolve();
+    const body = JSON.stringify({ sections: pendingSave.current });
+    pendingSave.current = null;
+    clearTimeout(saveTimer.current);
+    return fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: keepalive && body.length < 60000, // browsers cap keepalive bodies at 64KB
+    }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const onHide = () => flushSave(true);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      flushSave(true);
+    };
+  }, [flushSave]);
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -138,7 +146,14 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
 
   return (
     <>
-      <TopBar backHref="/dashboard" title="Profile" subtitle={statusLabel}>
+      <TopBar
+        onBack={async () => {
+          await flushSave(false); // the next page should read the saved profile
+          router.push("/dashboard");
+        }}
+        title="Profile"
+        subtitle={statusLabel}
+      >
         <button
           type="button"
           onClick={() => setPreviewOpen(true)}
