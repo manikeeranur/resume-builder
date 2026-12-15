@@ -202,6 +202,11 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
         }
         subtitle={`${templateName} · ${statusLabel}`}
       >
+        <ImportPdfButton
+          compact
+          sections={resume.sections}
+          onImport={(sections) => setResume((prev) => ({ ...prev, sections }))}
+        />
         <button
           type="button"
           onClick={() => setThemeModalOpen(true)}
@@ -248,11 +253,6 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
               <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${completeness.percent}%` }} />
             </div>
           </div>
-          <ImportPdfButton
-            className="mb-3"
-            sections={resume.sections}
-            onImport={(sections) => setResume((prev) => ({ ...prev, sections }))}
-          />
           <div className="card flex gap-1 overflow-x-auto p-2 md:block md:space-y-1 md:overflow-visible">
             {SECTION_LIST.map((s) => {
               const Icon = SECTION_ICONS[s.key];
