@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FileUp, Loader2, X } from "lucide-react";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 const MAX_MB = 10;
 
@@ -15,6 +16,8 @@ export default function ImportPdfButton({ sections, onImport, className = "", co
   const inputRef = useRef(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState(null);
+  // Parsed PDF waiting on "Replace / Fill empty only" when details exist.
+  const [pending, setPending] = useState(null);
   // OCR can take 10s+ and the form stays editable: merge into the sections as
   // they are when parsing ends, not as they were when the file was picked.
   const latestSections = useRef(sections);
@@ -37,7 +40,7 @@ export default function ImportPdfButton({ sections, onImport, className = "", co
     setBusy("Reading PDF…");
     let worker = null;
     try {
-      const [{ pdfjs }, parser, { mergeImportedProfile }] = await Promise.all([
+      const [{ pdfjs }, parser, { mergeImportedProfile, wouldSkipExisting }] = await Promise.all([
         import("react-pdf"),
         import("@/lib/parseResumePdf"),
         import("@/lib/mergeImportedProfile"),
@@ -75,13 +78,9 @@ export default function ImportPdfButton({ sections, onImport, className = "", co
         setMessage({ error: true, text: "Couldn't read any text from this PDF." });
         return;
       }
-      const { sections: next, filled } = mergeImportedProfile(latestSections.current, parser.parseResumeLines(lines));
-      if (!filled.length) {
-        setMessage({ text: "Your details are already filled in — nothing was overwritten." });
-        return;
-      }
-      onImport(next);
-      setMessage({ text: `Filled: ${filled.join(", ")}. Please review — some details may need fixing.` });
+      const parsed = parser.parseResumeLines(lines);
+      if (wouldSkipExisting(latestSections.current, parsed)) setPending({ parsed, merge: mergeImportedProfile });
+      else apply(mergeImportedProfile, parsed, false);
     } catch (err) {
       console.error("PDF import failed", err);
       setMessage({ error: true, text: "Couldn't read this PDF. Please try another file." });
@@ -91,8 +90,34 @@ export default function ImportPdfButton({ sections, onImport, className = "", co
     }
   };
 
+  // Merges into the sections as they are now (see latestSections above).
+  function apply(merge, parsed, replace) {
+    const { sections: next, filled } = merge(latestSections.current, parsed, { replace });
+    if (!filled.length) {
+      setMessage({ text: "Nothing new found in this PDF to add." });
+      return;
+    }
+    onImport(next);
+    setMessage({ text: `${replace ? "Updated" : "Filled"}: ${filled.join(", ")}. Please review — some details may need fixing.` });
+  }
+
   return (
     <div className={`${compact ? "relative" : ""} ${className}`}>
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title="You already have details here"
+        message="Replace them with the details from this PDF, or only fill the fields that are still empty? Your photo is always kept."
+        confirmLabel="Replace with PDF"
+        cancelLabel="Fill empty only"
+        onConfirm={() => {
+          apply(pending.merge, pending.parsed, true);
+          setPending(null);
+        }}
+        onCancel={() => {
+          apply(pending.merge, pending.parsed, false);
+          setPending(null);
+        }}
+      />
       <button
         type="button"
         onClick={() => inputRef.current?.click()}

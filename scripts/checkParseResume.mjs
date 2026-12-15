@@ -152,4 +152,19 @@ assert.deepEqual(merged.skills, [{ category: "", items: "Go" }]);
 assert.ok(!filled.includes("Skills"));
 assert.ok(merged.experience.length > 0 && filled.includes("Experience"));
 
+// 4. Replace mode: PDF values win where the PDF has them; the rest is kept.
+{
+  const cur = { personalInfo: { fullName: "Old Name", photo: "p.jpg", email: "old@x.com" }, summary: "old", skills: [{ category: "", items: "Go" }], experience: [{ company: "OldCo" }] };
+  const imp = { personalInfo: { fullName: "New Name", email: "", phone: "123" }, experience: [{ company: "NewCo" }] };
+  const { sections: r, filled: f } = mergeImportedProfile(cur, imp, { replace: true });
+  assert.equal(r.personalInfo.fullName, "New Name");
+  assert.equal(r.personalInfo.photo, "p.jpg");
+  assert.equal(r.personalInfo.email, "old@x.com", "empty PDF value doesn't wipe");
+  assert.equal(r.personalInfo.phone, "123");
+  assert.equal(r.experience[0].company, "NewCo");
+  assert.deepEqual(r.skills, [{ category: "", items: "Go" }], "sections absent from the PDF are kept");
+  assert.equal(r.summary, "old");
+  assert.ok(f.includes("Experience") && f.includes("Personal Info") && !f.includes("Skills"));
+}
+
 console.log("all checks passed");
