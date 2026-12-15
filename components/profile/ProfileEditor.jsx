@@ -154,6 +154,7 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
         title="Profile"
         subtitle={statusLabel}
       >
+        <ImportPdfButton compact sections={sections} onImport={setSections} />
         <button
           type="button"
           onClick={() => setPreviewOpen(true)}
@@ -288,8 +289,6 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
             </div>
           </div>
         </div>
-
-        <ImportPdfButton className="mt-4 sm:max-w-xs" sections={sections} onImport={setSections} />
 
         <p className="mt-3 text-xs text-text-secondary">
           This is your master profile — new resumes are pre-filled from it, so you only fill this in once.

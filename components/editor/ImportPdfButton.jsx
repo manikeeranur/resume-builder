@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileUp, Loader2 } from "lucide-react";
+import { FileUp, Loader2, X } from "lucide-react";
 
 const MAX_MB = 10;
 
@@ -9,7 +9,9 @@ const MAX_MB = 10;
 // text PDFs, tesseract.js OCR for image-only ones) and fills only the empty
 // parts of `sections`. The parser and OCR load on first click, so they never
 // weigh down the page itself.
-export default function ImportPdfButton({ sections, onImport, className = "" }) {
+// `compact`: sized for a TopBar, with the result message as a small popover
+// so it doesn't stretch the bar.
+export default function ImportPdfButton({ sections, onImport, className = "", compact = false }) {
   const inputRef = useRef(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState(null);
@@ -90,22 +92,42 @@ export default function ImportPdfButton({ sections, onImport, className = "" }) 
   };
 
   return (
-    <div className={className}>
+    <div className={`${compact ? "relative" : ""} ${className}`}>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={Boolean(busy)}
-        className="btn-secondary inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm"
+        title="Import from PDF"
+        className={
+          compact
+            ? "btn-secondary inline-flex items-center gap-1.5 px-2.5 py-2 text-xs sm:px-4 sm:text-sm"
+            : "btn-secondary inline-flex w-full items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm"
+        }
       >
-        {busy ? <Loader2 size={15} className="animate-spin" /> : <FileUp size={15} />}
-        {busy || "Import from PDF"}
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <FileUp size={14} />}
+        <span className={compact ? "hidden sm:inline" : ""}>{busy || "Import from PDF"}</span>
       </button>
       <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleFile} />
-      {message && (
-        <p role="status" className={`mt-2 text-xs ${message.error ? "text-red-600" : "text-text-secondary"}`}>
-          {message.text}
-        </p>
-      )}
+      {message &&
+        (compact ? (
+          <div className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-border bg-white p-3 shadow-card-lg">
+            <p role="status" className={`pr-5 text-xs ${message.error ? "text-red-600" : "text-text-secondary"}`}>
+              {message.text}
+            </p>
+            <button
+              type="button"
+              onClick={() => setMessage(null)}
+              aria-label="Dismiss"
+              className="absolute right-2 top-2 text-text-secondary hover:text-text"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          <p role="status" className={`mt-2 text-xs ${message.error ? "text-red-600" : "text-text-secondary"}`}>
+            {message.text}
+          </p>
+        ))}
     </div>
   );
 }
