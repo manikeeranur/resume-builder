@@ -15,6 +15,7 @@ const EditorPdfPreview = dynamic(() => import("./EditorPdfPreview"), {
   loading: () => <div className="h-[calc(100vh-9rem)] rounded-lg border border-border bg-bg" />,
 });
 import LoginModal from "@/components/auth/LoginModal";
+import ImportPdfButton from "./ImportPdfButton";
 import { SECTION_LIST } from "@/lib/resumeDefaults";
 import { SECTION_ICONS } from "@/lib/sectionIcons";
 import { profileCompleteness } from "@/lib/profileCompleteness";
@@ -223,6 +224,11 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
               <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${completeness.percent}%` }} />
             </div>
           </div>
+          <ImportPdfButton
+            className="mb-3"
+            sections={resume.sections}
+            onImport={(sections) => setResume((prev) => ({ ...prev, sections }))}
+          />
           <div className="card flex gap-1 overflow-x-auto p-2 md:block md:space-y-1 md:overflow-visible">
             {SECTION_LIST.map((s) => {
               const Icon = SECTION_ICONS[s.key];

@@ -25,6 +25,7 @@ import ScaledPreview from "@/components/editor/ScaledPreview";
 import SectionForm from "@/components/editor/SectionForm";
 import PersonalInfoForm from "@/components/editor/PersonalInfoForm";
 import PhotoUploader from "@/components/editor/PhotoUploader";
+import ImportPdfButton from "@/components/editor/ImportPdfButton";
 import GradientAvatar from "./GradientAvatar";
 import ProfileShowcase from "./ProfileShowcase";
 import { SECTION_LIST, defaultThemeConfig } from "@/lib/resumeDefaults";
@@ -272,6 +273,8 @@ export default function ProfileEditor({ profile: initialProfile, isPremium }) {
             </div>
           </div>
         </div>
+
+        <ImportPdfButton className="mt-4 sm:max-w-xs" sections={sections} onImport={setSections} />
 
         <p className="mt-3 text-xs text-text-secondary">
           This is your master profile — new resumes are pre-filled from it, so you only fill this in once.
