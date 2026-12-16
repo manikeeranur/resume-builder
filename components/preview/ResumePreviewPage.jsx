@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye } from "lucide-react";
-import { IconPalette, IconDownload, IconFileTypePdf, IconPhoto } from "@tabler/icons-react";
+import { IconPalette, IconDownload, IconFileTypePdf, IconPhoto, IconLayoutGrid } from "@tabler/icons-react";
 import TopBar from "@/components/layout/TopBar";
 import ThemeModal from "@/components/editor/ThemeModal";
+import TemplateModal from "@/components/editor/TemplateModal";
 import RippleButton from "@/components/ui/RippleButton";
 import {
   DropdownMenu,
@@ -31,6 +32,7 @@ export default function ResumePreviewPage({ resume: initialResume }) {
   const [resume, setResume] = useState(initialResume);
   const [downloading, setDownloading] = useState(false);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [pdfVersion, setPdfVersion] = useState(0);
   const wrapperRef = useRef(null);
   const [wrapperHeight, setWrapperHeight] = useState(null);
@@ -70,6 +72,16 @@ export default function ResumePreviewPage({ resume: initialResume }) {
 
   const actionButtons = (
     <>
+      <RippleButton
+        type="button"
+        onClick={() => setTemplateModalOpen(true)}
+        aria-label="Template"
+        className="btn-secondary flex items-center gap-1.5 px-2.5 py-2 text-xs sm:px-4 sm:text-sm"
+        style={{ borderRadius: "9999px" }}
+      >
+        <IconLayoutGrid size={16} stroke={2} />
+        <span className="hidden sm:inline">Template</span>
+      </RippleButton>
       <RippleButton
         type="button"
         onClick={() => setThemeModalOpen(true)}
@@ -163,6 +175,16 @@ export default function ResumePreviewPage({ resume: initialResume }) {
         <PdfViewer key={pdfVersion} resume={resume} />
       </div>
 
+      {templateModalOpen && (
+        <TemplateModal
+          resume={resume}
+          onClose={() => setTemplateModalOpen(false)}
+          onSaved={(templateId) => {
+            setResume((prev) => ({ ...prev, templateId }));
+            setPdfVersion((v) => v + 1);
+          }}
+        />
+      )}
       {themeModalOpen && (
         <ThemeModal
           resume={resume}

@@ -7,6 +7,7 @@ import { CheckCircle2, Pencil } from "lucide-react";
 import TopBar from "@/components/layout/TopBar";
 import SectionForm from "./SectionForm";
 import ThemeModal from "./ThemeModal";
+import TemplateModal from "./TemplateModal";
 import dynamic from "next/dynamic";
 
 // pdf.js needs browser-only APIs, so the editor preview is client-only.
@@ -35,6 +36,7 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
   const [status, setStatus] = useState("saved");
   const [editingTitle, setEditingTitle] = useState(false);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pdfVersion, setPdfVersion] = useState(0);
   const saveTimer = useRef(null);
@@ -209,6 +211,13 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
         />
         <button
           type="button"
+          onClick={() => setTemplateModalOpen(true)}
+          className="btn-secondary px-3 py-2 text-xs sm:px-4 sm:text-sm"
+        >
+          Template
+        </button>
+        <button
+          type="button"
           onClick={() => setThemeModalOpen(true)}
           className="btn-secondary px-3 py-2 text-xs sm:px-4 sm:text-sm"
         >
@@ -223,6 +232,17 @@ export default function ResumeEditor({ resume: initialResume, localId, googleEna
         </Link>
       </TopBar>
 
+      {templateModalOpen && (
+        <TemplateModal
+          resume={resume}
+          isLocal={isLocal}
+          onClose={() => setTemplateModalOpen(false)}
+          onSaved={(templateId) => {
+            setResume((prev) => ({ ...prev, templateId }));
+            setPdfVersion((v) => v + 1);
+          }}
+        />
+      )}
       {themeModalOpen && (
         <ThemeModal
           resume={resume}
