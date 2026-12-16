@@ -19,7 +19,6 @@ export default function ConfirmDialog({
   title = "Are you sure?",
   message,
   confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
   destructive = false,
   loading = false,
   onConfirm,
@@ -38,7 +37,7 @@ export default function ConfirmDialog({
             disabled={loading}
             className="btn-secondary !rounded-md px-4 py-2 text-sm"
           >
-            {cancelLabel}
+            Cancel
           </button>
           <RippleButton
             type="button"
